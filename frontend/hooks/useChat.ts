@@ -19,7 +19,16 @@ export function useChat(sessionId: string) {
       let buf = ""
       while (true) {
         const { done, value } = await reader.read()
-        if (done) break
+        if (done) {
+          // 流结束前处理缓冲区中最后一行，避免漏掉 done 等事件
+          if (buf.trim()) {
+            const line = buf.trim()
+            if (line.startsWith("data: ")) {
+              try { handleSSE(sessionId, tid, JSON.parse(line.slice(6))) } catch {}
+            }
+          }
+          break
+        }
         buf += dec.decode(value, { stream: true })
         const lines = buf.split("\n")
         buf = lines.pop() || ""

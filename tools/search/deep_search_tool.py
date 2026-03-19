@@ -1,4 +1,4 @@
-import asyncio, time, os
+import asyncio, time
 from tools.base import ToolResult
 from tools.search.search_tool import TavilySearchClient
 from tools.search.fetch_tool import fetch_page_content
@@ -10,16 +10,8 @@ _llm = None
 def _get_llm():
     global _llm
     if _llm is None:
-        try:
-            from langchain_openai import ChatOpenAI as _ChatOpenAI
-        except ImportError:
-            from langchain_community.chat_models import ChatOpenAI as _ChatOpenAI
-        _llm = _ChatOpenAI(
-            model=os.getenv("OPENAI_MODEL","glm-4.5-air"),
-            openai_api_key=os.getenv("OPENAI_API_KEY"),
-            openai_api_base=os.getenv("OPENAI_API_BASE"),
-            max_tokens=500, temperature=0,
-        )
+        from agents.llm_factory import get_llm as __get_llm
+        _llm = __get_llm(max_tokens=500, temperature=0)
     return _llm
 
 async def _gen_sub_queries(query: str) -> list[str]:

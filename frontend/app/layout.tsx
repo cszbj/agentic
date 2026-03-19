@@ -4,7 +4,7 @@ export const metadata: Metadata = { title:"JoyAgent-LG", description:"智能多A
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="zh-CN" className="dark h-full">
-      <body className="h-full overflow-hidden bg-[#0d0d0d]">{children}</body>
+      <body className="h-full overflow-hidden bg-[var(--bg)] text-[var(--text)]">{children}</body>
     </html>
   )
 }

@@ -9,6 +9,7 @@ from observability.log_config import setup_logging
 from observability.metrics import init_metrics_db, get_stats
 from observability.middleware import TracingMiddleware
 from graph.main_graph import app_graph
+from memory.workflow_memory import WorkflowMemory
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -21,7 +22,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="JoyAgent-LG API", version="1.0.0", lifespan=lifespan)
 app.add_middleware(TracingMiddleware)
 app.add_middleware(CORSMiddleware,
-    allow_origins=["http://localhost:3000","http://127.0.0.1:3000"],
+    allow_origins=["http://localhost:3001","http://127.0.0.1:3001"],
     allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 class ChatRequest(BaseModel):
@@ -64,6 +65,22 @@ async def _generate(query: str, session_id: str, mode: str, tid: str):
             dat = evt.get("data",{})
             if et == "on_chain_start" and nd in _HINTS:
                 yield sse({"type":"thinking","content":_HINTS[nd]})
+            # executor 开始时推断当前正在执行哪些步骤
+            if et == "on_chain_start" and nd == "executor_node":
+                input_state = dat.get("input", {})
+                if isinstance(input_state, dict):
+                    plan = input_state.get("plan", [])
+                    done = input_state.get("step_results", {})
+                    # 找出就绪但未完成的步骤，标记为 running
+                    for step in plan:
+                        sid = step.get("id", "")
+                        deps = step.get("deps", [])
+                        if sid not in done and all(d in done for d in deps):
+                            yield sse({
+                                "type": "step_update",
+                                "step_id": sid,
+                                "status": "running"
+                            })
             if et == "on_chain_end" and nd:
                 out = dat.get("output",{})
                 if not isinstance(out,dict): continue
@@ -123,3 +140,52 @@ async def health():
 @app.get("/api/stats")
 async def stats():
     return get_stats(days=7)
+
+@app.get("/api/sessions")
+async def get_sessions():
+    """获取历史会话列表"""
+    try:
+        wm = WorkflowMemory()
+        with wm.conn:
+            rows = wm.conn.execute(
+                """SELECT session_id,
+                          MAX(query) as last_query,
+                          COUNT(*) as turn_count,
+                          MAX(created_at) as last_time
+                   FROM workflows
+                   GROUP BY session_id
+                   ORDER BY last_time DESC
+                   LIMIT 50"""
+            ).fetchall()
+        return [
+            {"session_id": r[0], "query": r[1],
+             "count": r[2], "created_at": r[3]}
+            for r in rows
+        ]
+    except Exception as e:
+        return []
+
+@app.delete("/api/session/{session_id}")
+async def delete_session(session_id: str):
+    """删除指定会话"""
+    try:
+        wm = WorkflowMemory()
+        wm.conn.execute(
+            "DELETE FROM workflows WHERE session_id=?",
+            (session_id,)
+        )
+        wm.conn.commit()
+        return {"ok": True}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+@app.post("/api/interrupt/{session_id}")
+async def interrupt_session(session_id: str, body: dict):
+    """
+    HITL 人工审批接口。
+    前端展示 Planner 生成的计划后，用户确认才继续执行。
+    目前返回 ok，实际 interrupt 由 LangGraph checkpointer 控制。
+    """
+    approved = body.get("approved", True)
+    logger.info(f"HITL [{session_id}]: approved={approved}")
+    return {"ok": True, "approved": approved}

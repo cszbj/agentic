@@ -66,3 +66,19 @@ class Tracer:
         finally:
             t._save()
             _current_trace_id.reset(tok)
+
+def trace_event(name: str, **kwargs):
+    """
+    在当前 trace 上下文中记录事件的便捷函数。
+    可在任意位置调用，不需要持有 Tracer 实例。
+
+    用法：
+        from observability.tracer import trace_event
+        trace_event("tool_call", tool="search_web", query="xxx")
+    """
+    tid = get_trace_id()
+    icon, level = _FMT.get(name, ("·", "debug"))
+    msg = f"{icon} [{tid}] {name}" + "".join(
+        f" | {k}={str(v)[:60]}" for k, v in kwargs.items()
+    )
+    getattr(logger, level)(msg)

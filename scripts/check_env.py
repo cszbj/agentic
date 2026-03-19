@@ -36,7 +36,7 @@ r = subprocess.run(["uv","--version"], capture_output=True, text=True)
 if r.returncode == 0: ok("uv 已安装")
 else: passed = fail("uv 未安装")
 
-for p, name in [(8001,"后端"),(3000,"前端")]:
+for p, name in [(8001,"后端"),(3001,"前端")]:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         if s.connect_ex(("localhost", p)) == 0: warn(f"端口 {p}（{name}）已被占用")
         else: ok(f"端口 {p}（{name}）可用")

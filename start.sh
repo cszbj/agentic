@@ -12,7 +12,7 @@ bash scripts/start_backend.sh
 echo -e "${YELLOW}[3/3] 启动前端...${NC}"
 bash scripts/start_frontend.sh
 echo -e "${GREEN}\n╔══════════════════════════════════════════╗"
-echo -e "║  前端  → http://localhost:3000           ║"
+echo -e "║  前端  → http://localhost:3001          ║"
 echo -e "║  后端  → http://localhost:8001           ║"
 echo -e "║  文档  → http://localhost:8001/docs      ║"
 echo -e "║  停止  → bash stop.sh                   ║"
